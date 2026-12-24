@@ -12,8 +12,8 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
-import type { ActiveTab, CompanionMood, Priority, StickyNote, WorkspaceData } from './types';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import type { ActiveTab, CompanionMood, Priority, StickyNote, ThemeId, WorkspaceData } from './types';
 import { api, ApiError, loadLocalCache, saveLocalCache, setAuthToken } from './services/api';
 import {
   diffDaysJalali,
@@ -22,6 +22,13 @@ import {
   toPersianDigits,
 } from './utils/jalali';
 import { applyThemeToDocument, THEMES } from './utils/themes';
+import {
+  EASE_OUT_EXPO,
+  SPRING_SNAPPY,
+  modalBackdropVariants,
+  modalPanelVariants,
+  panelReveal,
+} from './utils/motion';
 import { PinLockScreen } from './components/PinLockScreen';
 import { HorizonBanner } from './components/HorizonBanner';
 import { JalaliCalendarPanel } from './components/JalaliCalendarPanel';
@@ -72,6 +79,8 @@ export default function App() {
 
   // Living Companion reactive state
   const [celebrating, setCelebrating] = useState(false);
+  const [themeReacting, setThemeReacting] = useState(false);
+  const [reactionKey, setReactionKey] = useState(0);
   const [companionCaption, setCompanionCaption] = useState<string | null>(null);
   const celebrateTimerRef = useRef<number | undefined>(undefined);
 
@@ -97,13 +106,28 @@ export default function App() {
   }, []);
 
   const triggerCelebration = useCallback((msg = 'آفرین! یک قدم جلوتر') => {
+    setThemeReacting(false);
     setCelebrating(true);
+    setReactionKey((k) => k + 1);
     setCompanionCaption(msg);
     if (celebrateTimerRef.current) window.clearTimeout(celebrateTimerRef.current);
     celebrateTimerRef.current = window.setTimeout(() => {
       setCelebrating(false);
       setCompanionCaption(null);
-    }, 2600);
+    }, 2800);
+  }, []);
+
+  const triggerThemeReaction = useCallback((themeId: ThemeId) => {
+    const found = THEMES.find((t) => t.id === themeId);
+    setCelebrating(false);
+    setThemeReacting(true);
+    setReactionKey((k) => k + 1);
+    setCompanionCaption(found ? `تم «${found.name}» فعال شد` : 'تم داشبورد تغییر کرد');
+    if (celebrateTimerRef.current) window.clearTimeout(celebrateTimerRef.current);
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setThemeReacting(false);
+      setCompanionCaption(null);
+    }, 2400);
   }, []);
 
   // Check PIN configuration on initial mount
@@ -279,10 +303,11 @@ export default function App() {
   // Derive Living Companion mood cleanly from real user context
   const companionMood: CompanionMood = useMemo(() => {
     if (celebrating) return 'celebrate';
+    if (themeReacting) return 'theme';
     if (remindersOpen || reminders.some((r) => r.severity === 'urgent')) return 'alert';
     if (activeTab === 'notes') return 'focus';
     return 'idle';
-  }, [celebrating, remindersOpen, reminders, activeTab]);
+  }, [celebrating, themeReacting, remindersOpen, reminders, activeTab]);
 
   const handleQuickTaskSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -317,10 +342,12 @@ export default function App() {
 
   if (!unlocked) {
     return (
-      <PinLockScreen
-        isPinConfigured={isPinConfigured}
-        onUnlocked={(token) => void handleUnlocked(token)}
-      />
+      <MotionConfig reducedMotion="user">
+        <PinLockScreen
+          isPinConfigured={isPinConfigured}
+          onUnlocked={(token) => void handleUnlocked(token)}
+        />
+      </MotionConfig>
     );
   }
 
@@ -357,136 +384,168 @@ export default function App() {
   };
 
   return (
-    <div className="theme-canvas flex min-h-screen w-full">
-      {/* Right Fixed Sidebar (Desktop-First RTL) */}
-      <aside className="theme-surface sticky top-0 flex h-screen w-64 shrink-0 flex-col justify-between border-l">
-        <div>
-          {/* Brand Title */}
-          <div className="flex h-16 items-center border-b border-black/5 px-5 dark:border-white/5">
-            <span className="truncate text-[15px] font-extrabold tracking-tight text-slate-900 whitespace-nowrap dark:text-slate-100">
-              برنامه‌های روزانه محمدرضا
-            </span>
-          </div>
+    <MotionConfig reducedMotion="user">
+      <div className="theme-canvas flex min-h-screen w-full">
+        {/* Right Fixed Sidebar (Desktop-First RTL) */}
+        <aside className="theme-surface sticky top-0 flex h-screen w-64 shrink-0 flex-col justify-between border-l">
+          <div>
+            {/* Brand Title */}
+            <div className="flex h-16 items-center border-b border-black/5 px-5 dark:border-white/5">
+              <span className="truncate text-[15px] font-extrabold tracking-tight text-slate-900 whitespace-nowrap dark:text-slate-100">
+                برنامه‌های روزانه محمدرضا
+              </span>
+            </div>
 
-          {/* Primary Navigation */}
-          <nav className="space-y-1 p-3">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'theme-accent-soft font-semibold'
-                      : 'text-slate-600 hover:bg-black/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
-                  }`}
-                >
-                  <Icon className="h-4.5 w-4.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Sidebar Footer: Quick 4-Theme Switcher + Lock */}
-        <div className="space-y-2.5 border-t border-black/5 p-3 dark:border-white/5">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              تم سریع
-            </span>
-            <div className="flex items-center gap-1.5">
-              {THEMES.map((t) => {
-                const selected = workspace.settings.theme === t.id;
+            {/* Primary Navigation with Sliding Spring Indicator */}
+            <nav className="space-y-1 p-3">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
                 return (
-                  <button
-                    key={t.id}
+                  <motion.button
+                    key={item.id}
                     type="button"
-                    title={t.name}
-                    aria-label={t.name}
-                    onClick={() =>
-                      void api.updateSettings({ theme: t.id }).then(() => refreshWorkspace())
-                    }
-                    className={`relative h-5 w-5 rounded-full border transition-transform ${
-                      selected
-                        ? 'scale-115 border-slate-900 ring-2 ring-amber-500/40 dark:border-white'
-                        : 'border-black/20 hover:scale-105 dark:border-white/25'
+                    whileHover={active ? undefined : { x: -3 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_SNAPPY}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`relative z-10 flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                      active
+                        ? 'theme-accent-text font-semibold'
+                        : 'text-slate-600 hover:bg-black/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
                     }`}
-                    style={{
-                      background: `linear-gradient(135deg, ${t.swatches[0]} 50%, ${t.swatches[2]} 50%)`,
-                    }}
-                  />
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="sidebar-active-nav"
+                        transition={SPRING_SNAPPY}
+                        className="theme-accent-soft absolute inset-0 -z-10 rounded-lg"
+                      />
+                    )}
+                    <Icon className="h-4.5 w-4.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </motion.button>
                 );
               })}
+            </nav>
+          </div>
+
+          {/* Sidebar Footer: Quick 4-Theme Switcher + Lock */}
+          <div className="space-y-2.5 border-t border-black/5 p-3 dark:border-white/5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                تم سریع
+              </span>
+              <div className="flex items-center gap-1.5">
+                {THEMES.map((t) => {
+                  const selected = workspace.settings.theme === t.id;
+                  return (
+                    <motion.button
+                      key={t.id}
+                      type="button"
+                      whileHover={{ scale: 1.2 }}
+                      whileTap={{ scale: 0.88 }}
+                      transition={SPRING_SNAPPY}
+                      title={t.name}
+                      aria-label={t.name}
+                      onClick={() => {
+                        triggerThemeReaction(t.id);
+                        void api.updateSettings({ theme: t.id }).then(() => refreshWorkspace());
+                      }}
+                      className={`relative h-5 w-5 rounded-full border ${
+                        selected
+                          ? 'scale-115 border-slate-900 ring-2 ring-amber-500/40 dark:border-white'
+                          : 'border-black/20 dark:border-white/25'
+                      }`}
+                      style={{
+                        background: `linear-gradient(135deg, ${t.swatches[0]} 50%, ${t.swatches[2]} 50%)`,
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </div>
+
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_SNAPPY}
+              onClick={() => void handleLockDashboard()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200/80 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-black/5 hover:text-slate-900 dark:border-slate-700/80 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-slate-100 whitespace-nowrap"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>قفل کردن داشبورد</span>
+            </motion.button>
           </div>
+        </aside>
 
-          <button
-            type="button"
-            onClick={() => void handleLockDashboard()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200/80 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-black/5 hover:text-slate-900 dark:border-slate-700/80 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-slate-100 whitespace-nowrap"
-          >
-            <Lock className="h-3.5 w-3.5" />
-            <span>قفل کردن داشبورد</span>
-          </button>
-        </div>
-      </aside>
+        {/* Main Content Area */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Top Bar Contract: 3 uncluttered zones */}
+          <header className="theme-surface sticky top-0 z-30 flex h-16 items-center justify-between gap-6 border-b px-6 backdrop-blur-xs">
+            {/* Zone 1: Living Companion + Section Title + Client-Side Jalali Clock */}
+            <div className="flex min-w-0 items-center gap-3">
+              <LivingCompanion
+                mood={companionMood}
+                caption={companionCaption}
+                reactionKey={reactionKey}
+                onClick={() => {
+                  if (reminders.length > 0) {
+                    setRemindersOpen((o) => {
+                      const next = !o;
+                      if (next) setReactionKey((k) => k + 1);
+                      return next;
+                    });
+                  } else {
+                    triggerCelebration('همه‌چیز مرتب و آماده پیشروی است');
+                  }
+                }}
+              />
+              <h1 className="text-base font-bold text-slate-900 whitespace-nowrap shrink-0 dark:text-slate-100">
+                {currentNavLabel}
+              </h1>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                /
+              </span>
+              <JalaliClock mode={workspace.settings.clockMode} />
+            </div>
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar Contract: 3 uncluttered zones */}
-        <header className="theme-surface sticky top-0 z-30 flex h-16 items-center justify-between gap-6 border-b px-6 backdrop-blur-xs">
-          {/* Zone 1: Living Companion + Section Title + Client-Side Jalali Clock */}
-          <div className="flex min-w-0 items-center gap-3">
-            <LivingCompanion
-              mood={companionMood}
-              caption={companionCaption}
-              onClick={() => {
-                if (reminders.length > 0) {
-                  setRemindersOpen((o) => !o);
-                } else {
-                  triggerCelebration('همه‌چیز مرتب و آماده پیشروی است');
-                }
-              }}
-            />
-            <h1 className="text-base font-bold text-slate-900 whitespace-nowrap shrink-0 dark:text-slate-100">
-              {currentNavLabel}
-            </h1>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-              /
-            </span>
-            <JalaliClock mode={workspace.settings.clockMode} />
-          </div>
+            {/* Zone 2: Reminders Trigger + Primary CTA */}
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="relative">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_SNAPPY}
+                  onClick={() =>
+                    setRemindersOpen((o) => {
+                      const next = !o;
+                      if (next) setReactionKey((k) => k + 1);
+                      return next;
+                    })
+                  }
+                  className="relative flex items-center gap-2 rounded-lg border border-slate-200/80 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-black/5 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5 whitespace-nowrap shrink-0"
+                >
+                  <Bell className="h-4 w-4" />
+                  <span>یادآورها</span>
+                  {reminders.length > 0 && (
+                    <span className="font-bold text-amber-500 tabular-nums">
+                      ({toPersianDigits(reminders.length)})
+                    </span>
+                  )}
+                </motion.button>
 
-          {/* Zone 2: Reminders Trigger + Primary CTA */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setRemindersOpen((o) => !o)}
-                className="relative flex items-center gap-2 rounded-lg border border-slate-200/80 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-black/5 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5 whitespace-nowrap shrink-0"
-              >
-                <Bell className="h-4 w-4" />
-                <span>یادآورها</span>
-                {reminders.length > 0 && (
-                  <span className="font-bold text-amber-500 tabular-nums">
-                    ({toPersianDigits(reminders.length)})
-                  </span>
-                )}
-              </button>
-
-              <AnimatePresence>
-                {remindersOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                    transition={{ duration: 0.16 }}
-                    className="theme-surface absolute left-0 z-50 mt-2 w-80 rounded-xl border p-4 shadow-xl"
-                  >
+                <AnimatePresence>
+                  {remindersOpen && (
+                    <motion.div
+                      variants={panelReveal}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="theme-surface absolute left-0 z-50 mt-2 w-80 rounded-xl border p-4 shadow-xl"
+                    >
                     <div className="mb-3 flex items-center justify-between border-b border-black/5 pb-2 dark:border-white/5">
                       <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                         هشدارها و ددلاین‌های نزدیک
@@ -538,18 +597,21 @@ export default function App() {
               </AnimatePresence>
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.04, y: -1 }}
+              whileTap={{ scale: 0.93 }}
+              transition={SPRING_SNAPPY}
               onClick={() => {
                 setQtDateJ(selectedDateJ);
                 setQtCategoryId(workspace.categories[0]?.id ?? '');
                 setQuickTaskOpen(true);
               }}
-              className="theme-accent-bg flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-transform active:scale-95 whitespace-nowrap shrink-0"
+              className="theme-accent-bg flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
               <span>کار جدید</span>
-            </button>
+            </motion.button>
           </div>
         </header>
 
@@ -558,10 +620,10 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, y: 14, scale: 0.992 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.992 }}
+              transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
             >
               {activeTab === 'dashboard' && (
                 <div className="space-y-6">
@@ -717,6 +779,7 @@ export default function App() {
                   }}
                   onToggleTripItem={async (itemId, done) => {
                     await api.toggleTripItem(itemId, done);
+                    if (done) triggerCelebration('یک مورد از چک‌لیست سفر آماده شد');
                     await refreshWorkspace();
                   }}
                   onDeleteTripItem={async (itemId) => {
@@ -824,6 +887,9 @@ export default function App() {
                   categories={workspace.categories}
                   isEnvPinManaged={isEnvPinManaged}
                   onUpdateSettings={async (patch) => {
+                    if (patch.theme && patch.theme !== workspace.settings.theme) {
+                      triggerThemeReaction(patch.theme);
+                    }
                     await api.updateSettings(patch);
                     await refreshWorkspace();
                   }}
@@ -854,16 +920,19 @@ export default function App() {
       <AnimatePresence>
         {quickTaskOpen && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={modalBackdropVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={() => setQuickTaskOpen(false)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              variants={modalPanelVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              onClick={(e) => e.stopPropagation()}
               className="theme-surface w-full max-w-md rounded-2xl border p-6 shadow-xl"
             >
               <div className="mb-4 flex items-center justify-between">
@@ -992,15 +1061,17 @@ export default function App() {
       <AnimatePresence>
         {toast && (
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            initial={{ opacity: 0, y: 20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            exit={{ opacity: 0, y: 14, scale: 0.92 }}
+            transition={SPRING_SNAPPY}
             className="theme-accent-bg fixed bottom-5 left-5 z-50 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-lg"
           >
             {toast}
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

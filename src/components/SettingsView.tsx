@@ -11,10 +11,12 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import type { AppSettings, Category, ClockMode } from '../types';
 import { api, ApiError, clearLocalCache } from '../services/api';
 import { toEnglishDigits } from '../utils/jalali';
 import { THEMES } from '../utils/themes';
+import { SPRING_SNAPPY, staggerContainer, staggerItem } from '../utils/motion';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -151,11 +153,19 @@ export function SettingsView({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <motion.div
+      variants={staggerContainer}
+      initial="hidden"
+      animate="visible"
+      className="grid grid-cols-1 gap-6 lg:grid-cols-2"
+    >
       {/* Column 1: Multi-Theme Palette + Categories */}
       <div className="space-y-6">
         {/* 4 Curated Themes */}
-        <section className="theme-surface space-y-4 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-4 rounded-xl border p-5"
+        >
           <div className="flex items-center gap-2">
             <Palette className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -167,12 +177,15 @@ export function SettingsView({
             {THEMES.map((t) => {
               const selected = settings.theme === t.id;
               return (
-                <button
+                <motion.button
                   key={t.id}
                   type="button"
+                  whileHover={{ y: -2, scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
                   onClick={() => void onUpdateSettings({ theme: t.id })}
                   style={selected ? { borderColor: 'var(--accent)' } : undefined}
-                  className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 text-right transition-all ${
+                  className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 text-right transition-colors ${
                     selected
                       ? 'theme-accent-soft ring-1 ring-amber-500/30'
                       : 'border-slate-200/80 hover:border-slate-400 dark:border-slate-700/80'
@@ -195,14 +208,17 @@ export function SettingsView({
                       />
                     ))}
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
-        </section>
+        </motion.section>
 
         {/* Custom Categories */}
-        <section className="theme-surface space-y-4 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-4 rounded-xl border p-5"
+        >
           <div className="flex items-center gap-2">
             <Palette className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -321,13 +337,16 @@ export function SettingsView({
               );
             })}
           </ul>
-        </section>
+        </motion.section>
       </div>
 
       {/* Column 2: Clock, Analytics Toggle, Reminders, Security, Backup */}
       <div className="space-y-6">
         {/* Clock Mode & Optional Analytics */}
-        <section className="theme-surface space-y-4 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-4 rounded-xl border p-5"
+        >
           <div className="flex items-center gap-2">
             <Clock className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -375,10 +394,13 @@ export function SettingsView({
               />
             </label>
           </div>
-        </section>
+        </motion.section>
 
         {/* Reminders */}
-        <section className="theme-surface space-y-3 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-3 rounded-xl border p-5"
+        >
           <div className="flex items-center gap-2">
             <Bell className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -420,10 +442,13 @@ export function SettingsView({
               className="h-4 w-4 rounded border-slate-300"
             />
           </label>
-        </section>
+        </motion.section>
 
         {/* PIN Lock Security */}
-        <section className="theme-surface space-y-4 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-4 rounded-xl border p-5"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Shield className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
@@ -485,10 +510,13 @@ export function SettingsView({
               </button>
             </form>
           )}
-        </section>
+        </motion.section>
 
         {/* Backup JSON & Persistent Storage */}
-        <section className="theme-surface space-y-3 rounded-xl border p-5">
+        <motion.section
+          variants={staggerItem}
+          className="theme-surface space-y-3 rounded-xl border p-5"
+        >
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             پشتیبان‌گیری JSON و دیسک پایدار
           </h2>
@@ -532,8 +560,8 @@ export function SettingsView({
               پاکسازی کش مرورگر
             </button>
           </div>
-        </section>
+        </motion.section>
       </div>
-    </div>
+    </motion.div>
   );
 }

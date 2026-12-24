@@ -10,7 +10,7 @@ export type ThemeId =
 
 export type ClockMode = 'minute' | 'second' | 'eco';
 
-export type CompanionMood = 'idle' | 'celebrate' | 'focus' | 'alert';
+export type CompanionMood = 'idle' | 'celebrate' | 'focus' | 'alert' | 'theme';
 
 export interface Category {
   id: string;

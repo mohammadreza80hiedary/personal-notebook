@@ -19,6 +19,7 @@ import {
   getTodayJalaliKey,
   toPersianDigits,
 } from '../utils/jalali';
+import { EASE_OUT_EXPO, SPRING_SNAPPY, panelReveal } from '../utils/motion';
 import { JalaliDatePicker } from './JalaliDatePicker';
 
 interface DailyTasksColumnProps {
@@ -84,6 +85,7 @@ export function DailyTasksColumn({
   const [editPriority, setEditPriority] = useState<Priority>('normal');
   const [editCategoryId, setEditCategoryId] = useState<string>('');
   const [editDateJ, setEditDateJ] = useState<string | null>(null);
+  const [pulsedTaskId, setPulsedTaskId] = useState<string | null>(null);
 
   const filteredByCategory = tasks.filter((t) =>
     categoryFilter === 'all' ? true : t.categoryId === categoryFilter
@@ -149,6 +151,12 @@ export function DailyTasksColumn({
   };
 
   const handleToggleDone = async (t: Task) => {
+    if (!t.done) {
+      setPulsedTaskId(t.id);
+      window.setTimeout(() => {
+        setPulsedTaskId((prev) => (prev === t.id ? null : prev));
+      }, 620);
+    }
     await onUpdateTask(t.id, {
       done: !t.done,
       completedAtJ: !t.done ? todayJ : null,
@@ -162,17 +170,24 @@ export function DailyTasksColumn({
     });
   };
 
-  const renderTaskRow = (t: Task, mode: 'active' | 'done' | 'overdue' | 'backlog') => {
+  const renderTaskRow = (
+    t: Task,
+    mode: 'active' | 'done' | 'overdue' | 'backlog',
+    idx: number
+  ) => {
     const cat = t.categoryId ? catMap.get(t.categoryId) : undefined;
     const isEditing = editingId === t.id;
+    const isPulsing = pulsedTaskId === t.id;
 
     if (isEditing) {
       return (
         <motion.div
           key={t.id}
           layout
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
+          variants={panelReveal}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
           className="theme-subtle my-1 space-y-2.5 rounded-lg border border-amber-500/50 p-3"
         >
           <input
@@ -215,20 +230,24 @@ export function DailyTasksColumn({
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => setEditingId(null)}
               className="rounded-md px-2.5 py-1 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400"
             >
               انصراف
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
               onClick={() => void saveEdit(t.id)}
               className="theme-accent-bg rounded-md px-3 py-1 text-xs font-medium"
             >
               ذخیره
-            </button>
+            </motion.button>
           </div>
         </motion.div>
       );
@@ -241,36 +260,68 @@ export function DailyTasksColumn({
       <motion.div
         key={t.id}
         layout
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, x: 14, transition: { duration: 0.16 } }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="group flex items-start gap-2.5 border-b border-black/5 py-2.5 last:border-b-0 dark:border-white/5"
+        initial={{ opacity: 0, y: 10, scale: 0.985 }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: isPulsing ? [1, 1.02, 1] : 1,
+        }}
+        exit={{ opacity: 0, x: 18, scale: 0.96, transition: { duration: 0.18 } }}
+        whileHover={{ x: -3 }}
+        transition={{
+          duration: 0.24,
+          delay: Math.min(idx * 0.03, 0.18),
+          ease: EASE_OUT_EXPO,
+        }}
+        className="group flex items-start gap-2.5 rounded-lg border-b border-black/5 px-1.5 py-2.5 transition-colors last:border-b-0 hover:bg-black/[0.02] dark:border-white/5 dark:hover:bg-white/[0.03]"
       >
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.15 }}
+          whileTap={{ scale: 0.82 }}
+          transition={SPRING_SNAPPY}
           onClick={() => void handleToggleDone(t)}
           aria-label={t.done ? 'برگرداندن به انجام‌نشده' : 'علامت زدن به عنوان انجام‌شده'}
-          className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-transform active:scale-90 ${
+          className={`relative mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
             t.done
               ? 'border-emerald-600 bg-emerald-600 text-white'
               : 'border-slate-300 bg-transparent hover:border-amber-500 dark:border-slate-600'
           }`}
         >
-          {t.done && <Check className="h-3 w-3" />}
-        </button>
+          {isPulsing && (
+            <span
+              aria-hidden="true"
+              className="check-ring-pulse pointer-events-none absolute inset-0 rounded border-2 border-emerald-500"
+            />
+          )}
+          <AnimatePresence initial={false}>
+            {t.done && (
+              <motion.span
+                key="checked"
+                initial={{ scale: 0, rotate: -30 }}
+                animate={{ scale: 1, rotate: 0 }}
+                exit={{ scale: 0, opacity: 0 }}
+                transition={SPRING_SNAPPY}
+              >
+                <Check className="h-3 w-3" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <span
-              className={`text-sm leading-snug ${
+            <motion.span
+              animate={{ opacity: t.done ? 0.58 : 1 }}
+              transition={{ duration: 0.24 }}
+              className={`text-sm leading-snug transition-colors duration-200 ${
                 t.done
                   ? 'text-slate-400 line-through dark:text-slate-500'
                   : 'font-medium text-slate-800 dark:text-slate-100'
               }`}
             >
               {t.title}
-            </span>
+            </motion.span>
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -318,8 +369,11 @@ export function DailyTasksColumn({
 
         <div className="flex items-center gap-0.5 opacity-80 transition-opacity group-hover:opacity-100 shrink-0">
           {!t.done && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.85 }}
+              transition={SPRING_SNAPPY}
               onClick={() => void onUpdateTask(t.id, { isFocus: !t.isFocus })}
               title={t.isFocus ? 'برداشتن از ماموریت امروز' : 'تنظیم به عنوان ماموریت فعال امروز'}
               className={`rounded-md p-1 transition-colors ${
@@ -329,51 +383,68 @@ export function DailyTasksColumn({
               }`}
             >
               <Star className={`h-3.5 w-3.5 ${t.isFocus ? 'fill-amber-500' : ''}`} />
-            </button>
+            </motion.button>
           )}
           {mode === 'active' && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.85 }}
+              transition={SPRING_SNAPPY}
               onClick={() => void handlePostponeTomorrow(t)}
               title="انتقال به فردا (Postpone)"
               className="rounded-md p-1 text-slate-400 transition-colors hover:bg-black/5 hover:text-amber-600 dark:hover:bg-white/10 dark:hover:text-amber-400"
             >
               <ArrowLeftCircle className="h-3.5 w-3.5" />
-            </button>
+            </motion.button>
           )}
           {(mode === 'overdue' || mode === 'backlog') && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.85 }}
+              transition={SPRING_SNAPPY}
               onClick={() => void onUpdateTask(t.id, { dueDateJ: selectedDateJ })}
               title={`انتقال به ${isTodaySelected ? 'امروز' : formatJalaliDayMonth(selectedDateJ)}`}
               className="rounded-md p-1 text-slate-400 transition-colors hover:bg-black/5 hover:text-amber-600 dark:hover:bg-white/10 dark:hover:text-amber-400"
             >
               <CalendarPlus className="h-3.5 w-3.5" />
-            </button>
+            </motion.button>
           )}
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.85 }}
+            transition={SPRING_SNAPPY}
             onClick={() => startEditing(t)}
             title="ویرایش سریع"
             className="rounded-md p-1 text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
           >
             <Edit3 className="h-3.5 w-3.5" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.85 }}
+            transition={SPRING_SNAPPY}
             onClick={() => void onDeleteTask(t.id)}
             title="حذف"
             className="rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
           >
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </motion.button>
         </div>
       </motion.div>
     );
   };
 
   return (
-    <div className="theme-surface flex flex-col rounded-xl border">
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.34, delay: 0.12, ease: EASE_OUT_EXPO }}
+      className="theme-surface flex flex-col rounded-xl border"
+    >
       <div className="border-b border-black/5 px-5 py-4 dark:border-white/5">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -393,32 +464,49 @@ export function DailyTasksColumn({
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               categoryFilter === 'all'
-                ? 'theme-accent-bg'
+                ? 'text-white'
                 : 'text-slate-600 hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/5'
             }`}
           >
-            همه
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategoryFilter(cat.id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                categoryFilter === cat.id
-                  ? 'theme-accent-bg'
-                  : 'text-slate-600 hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/5'
-              }`}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: cat.color }}
+            {categoryFilter === 'all' && (
+              <motion.span
+                layoutId="tasks-category-filter-pill"
+                transition={SPRING_SNAPPY}
+                className="theme-accent-bg absolute inset-0 -z-0 rounded-md"
               />
-              <span>{cat.name}</span>
-            </button>
-          ))}
+            )}
+            <span className="relative z-10">همه</span>
+          </button>
+          {categories.map((cat) => {
+            const active = categoryFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryFilter(cat.id)}
+                className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'text-white'
+                    : 'text-slate-600 hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/5'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="tasks-category-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="theme-accent-bg absolute inset-0 -z-0 rounded-md"
+                  />
+                )}
+                <span
+                  className="relative z-10 h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: active ? '#ffffff' : cat.color }}
+                />
+                <span className="relative z-10">{cat.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -435,14 +523,17 @@ export function DailyTasksColumn({
             placeholder="افزودن کار جدید (بدون نیاز به ساعت)..."
             className="theme-subtle flex-1 rounded-lg border border-slate-200/80 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
-          <button
+          <motion.button
             type="submit"
+            whileHover={{ scale: 1.04, y: -1 }}
+            whileTap={{ scale: 0.93 }}
+            transition={SPRING_SNAPPY}
             disabled={!newTitle.trim()}
-            className="theme-accent-bg flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition-transform active:scale-95 disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="theme-accent-bg flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold disabled:opacity-40 whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>افزودن</span>
-          </button>
+          </motion.button>
         </div>
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -478,32 +569,41 @@ export function DailyTasksColumn({
               <span>بدون تاریخ (معلق)</span>
             </label>
           </div>
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.95 }}
             onClick={() => setShowAdvancedAdd((v) => !v)}
             className="theme-accent-text text-xs hover:underline"
           >
             {showAdvancedAdd ? 'بستن جزئیات' : 'ساعت / افراد'}
-          </button>
+          </motion.button>
         </div>
 
-        {showAdvancedAdd && (
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <input
-              type="time"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              className="theme-subtle rounded-md border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-200"
-            />
-            <input
-              type="text"
-              value={newPeople}
-              onChange={(e) => setNewPeople(e.target.value)}
-              placeholder="افراد مرتبط (مثلاً: سارا، تیم فنی)"
-              className="theme-subtle rounded-md border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 dark:border-slate-700 dark:text-slate-200"
-            />
-          </div>
-        )}
+        <AnimatePresence>
+          {showAdvancedAdd && (
+            <motion.div
+              variants={panelReveal}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="mt-2.5 grid grid-cols-2 gap-2"
+            >
+              <input
+                type="time"
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                className="theme-subtle rounded-md border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-200"
+              />
+              <input
+                type="text"
+                value={newPeople}
+                onChange={(e) => setNewPeople(e.target.value)}
+                placeholder="افراد مرتبط (مثلاً: سارا، تیم فنی)"
+                className="theme-subtle rounded-md border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 dark:border-slate-700 dark:text-slate-200"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </form>
 
       {/* Animated Task Lists */}
@@ -515,7 +615,7 @@ export function DailyTasksColumn({
             </p>
           ) : (
             <AnimatePresence initial={false}>
-              {selectedDayActive.map((t) => renderTaskRow(t, 'active'))}
+              {selectedDayActive.map((t, idx) => renderTaskRow(t, 'active', idx))}
             </AnimatePresence>
           )}
         </div>
@@ -535,7 +635,7 @@ export function DailyTasksColumn({
             </p>
           ) : (
             <AnimatePresence initial={false}>
-              {completedForDay.map((t) => renderTaskRow(t, 'done'))}
+              {completedForDay.map((t, idx) => renderTaskRow(t, 'done', idx))}
             </AnimatePresence>
           )}
         </div>
@@ -556,12 +656,12 @@ export function DailyTasksColumn({
             </p>
           ) : (
             <AnimatePresence initial={false}>
-              {overdueTasks.map((t) => renderTaskRow(t, 'overdue'))}
-              {backlogTasks.map((t) => renderTaskRow(t, 'backlog'))}
+              {overdueTasks.map((t, idx) => renderTaskRow(t, 'overdue', idx))}
+              {backlogTasks.map((t, idx) => renderTaskRow(t, 'backlog', idx))}
             </AnimatePresence>
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

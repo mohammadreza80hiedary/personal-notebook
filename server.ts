@@ -18,7 +18,10 @@ import {
   verifyPinHash,
 } from './server/db';
 
-const PORT = Number(process.env.PORT) || 3000;
+const rawPort = Number(process.env.PORT);
+const nginxPort = Number(process.env.NGINX_PORT);
+const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+const PORT = rawPort && rawPort !== nginxPort ? rawPort : defaultAppPort;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB
 

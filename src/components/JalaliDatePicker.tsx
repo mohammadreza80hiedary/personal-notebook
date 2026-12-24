@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   buildJalaliMonthGrid,
   formatJalaliShort,
@@ -9,6 +10,7 @@ import {
   PERSIAN_WEEKDAYS_SHORT,
   toPersianDigits,
 } from '../utils/jalali';
+import { panelReveal } from '../utils/motion';
 
 interface JalaliDatePickerProps {
   value: string | null;
@@ -79,7 +81,7 @@ export function JalaliDatePicker({
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 transition-colors hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600"
+          className="theme-subtle flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200/80 px-3 py-2 text-sm text-slate-800 transition-transform active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-slate-700 dark:text-slate-100"
         >
           <span className="flex items-center gap-2 truncate">
             <CalendarIcon className="h-4 w-4 shrink-0 text-slate-400" />
@@ -96,100 +98,110 @@ export function JalaliDatePicker({
               onChange(null);
             }}
             title="حذف تاریخ"
-            className="mr-1 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="mr-1 rounded-md p-1.5 text-slate-400 hover:bg-black/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
 
-      {open && (
-        <div className="absolute right-0 z-50 mt-1.5 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-          <div className="mb-2.5 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={prevMonth}
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-              aria-label="ماه قبل"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-              {JALALI_MONTHS[viewMonth - 1]} {toPersianDigits(viewYear)}
-            </div>
-            <button
-              type="button"
-              onClick={nextMonth}
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-              aria-label="ماه بعد"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-400">
-            {PERSIAN_WEEKDAYS_SHORT.map((d, idx) => (
-              <div key={d} className={idx === 6 ? 'text-rose-500 dark:text-rose-400' : ''}>
-                {d}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            variants={panelReveal}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="theme-surface absolute right-0 z-50 mt-1.5 w-72 origin-top-right rounded-xl border p-3 shadow-xl"
+          >
+            <div className="mb-2.5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={prevMonth}
+                className="rounded-md p-1 text-slate-500 hover:bg-black/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                aria-label="ماه قبل"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                {JALALI_MONTHS[viewMonth - 1]} {toPersianDigits(viewYear)}
               </div>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={nextMonth}
+                className="rounded-md p-1 text-slate-500 hover:bg-black/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                aria-label="ماه بعد"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            </div>
 
-          <div className="grid grid-cols-7 gap-1">
-            {cells.map((cell) => {
-              const isSelected = cell.dateJ === value;
-              return (
-                <button
-                  key={cell.dateJ}
-                  type="button"
-                  onClick={() => {
-                    onChange(cell.dateJ);
-                    setOpen(false);
-                  }}
-                  className={`flex h-8 w-full items-center justify-center rounded-md text-xs tabular-nums transition-colors ${
-                    isSelected
-                      ? 'bg-teal-600 font-semibold text-white'
-                      : cell.isToday
-                        ? 'border border-teal-600 font-semibold text-teal-700 dark:border-teal-400 dark:text-teal-300'
-                        : !cell.isCurrentMonth
-                          ? 'text-slate-300 hover:bg-slate-50 dark:text-slate-600 dark:hover:bg-slate-800/60'
-                          : cell.isFriday
-                            ? 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40'
-                            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {toPersianDigits(cell.jd)}
-                </button>
-              );
-            })}
-          </div>
+            <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-400">
+              {PERSIAN_WEEKDAYS_SHORT.map((d, idx) => (
+                <div key={d} className={idx === 6 ? 'text-rose-500 dark:text-rose-400' : ''}>
+                  {d}
+                </div>
+              ))}
+            </div>
 
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(todayJ);
-                setOpen(false);
-              }}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
-            >
-              امروز
-            </button>
-            {allowClear && (
+            <div className="grid grid-cols-7 gap-1">
+              {cells.map((cell) => {
+                const isSelected = cell.dateJ === value;
+                return (
+                  <motion.button
+                    key={cell.dateJ}
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => {
+                      onChange(cell.dateJ);
+                      setOpen(false);
+                    }}
+                    className={`flex h-8 w-full items-center justify-center rounded-md text-xs tabular-nums transition-colors ${
+                      isSelected
+                        ? 'theme-accent-bg font-semibold'
+                        : cell.isToday
+                          ? 'border border-amber-500 font-semibold text-amber-600 dark:text-amber-400'
+                          : !cell.isCurrentMonth
+                            ? 'text-slate-300 hover:bg-black/5 dark:text-slate-600 dark:hover:bg-white/5'
+                            : cell.isFriday
+                              ? 'text-rose-500 hover:bg-rose-500/10 dark:text-rose-400'
+                              : 'text-slate-700 hover:bg-black/5 dark:text-slate-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {toPersianDigits(cell.jd)}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between border-t border-black/5 pt-2 dark:border-white/5">
               <button
                 type="button"
                 onClick={() => {
-                  onChange(null);
+                  onChange(todayJ);
                   setOpen(false);
                 }}
-                className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                className="theme-accent-text text-xs font-medium hover:underline"
               >
-                بدون تاریخ
+                امروز
               </button>
-            )}
-          </div>
-        </div>
-      )}
+              {allowClear && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(null);
+                    setOpen(false);
+                  }}
+                  className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  بدون تاریخ
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -28,6 +28,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { CanvasImage, Category, StickyColor, StickyNote } from '../types';
 import { fetchAuthenticatedImageUrl } from '../services/api';
 import { getTodayJalaliKey, toPersianDigits } from '../utils/jalali';
+import {
+  EASE_OUT_EXPO,
+  SPRING_SNAPPY,
+  modalBackdropVariants,
+  modalPanelVariants,
+} from '../utils/motion';
 import { JalaliDatePicker } from './JalaliDatePicker';
 
 const WORLD_WIDTH = 3200;
@@ -671,14 +677,17 @@ export function InfiniteCanvasWall({
             <span>{uploadingImage ? 'در حال آپلود...' : 'افزودن عکس'}</span>
           </button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.04, y: -1 }}
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_SNAPPY}
             onClick={() => void handleAddNote()}
             className="theme-accent-bg flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>نوت جدید</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -726,7 +735,7 @@ export function InfiniteCanvasWall({
           className="relative will-change-transform"
         >
           {/* Sticky Notes Layer */}
-          {notes.map((note) => {
+          {notes.map((note, idx) => {
             const palette = NOTE_PALETTES[note.color] ?? NOTE_PALETTES.amber;
             const key = `note:${note.id}`;
             const pos = tempPos[key] ?? { x: note.posX, y: note.posY };
@@ -742,12 +751,22 @@ export function InfiniteCanvasWall({
                   zIndex: isDragging ? 45 : note.pinned ? 25 : 12,
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className={`absolute top-0 left-0 flex w-68 flex-col rounded-xl border transition-shadow ${
-                  palette.bg
-                } ${palette.border} ${
-                  isDragging ? 'shadow-2xl ring-2 ring-amber-500/60' : 'shadow-sm'
-                }`}
+                className="absolute top-0 left-0 w-68"
               >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9, y: 14 }}
+                  animate={{ opacity: 1, scale: isDragging ? 1.02 : 1, y: 0 }}
+                  transition={{
+                    duration: 0.28,
+                    delay: Math.min(idx * 0.045, 0.28),
+                    ease: EASE_OUT_EXPO,
+                  }}
+                  className={`flex flex-col rounded-xl border transition-shadow ${
+                    palette.bg
+                  } ${palette.border} ${
+                    isDragging ? 'shadow-2xl ring-2 ring-amber-500/60' : 'shadow-sm hover:shadow-md'
+                  }`}
+                >
                 <div
                   onPointerDown={(e) => startItemDrag(e, 'note', note.id, note.posX, note.posY)}
                   onPointerMove={moveItemDrag}
@@ -835,12 +854,13 @@ export function InfiniteCanvasWall({
                     تبدیل به تسک
                   </button>
                 </div>
+                </motion.div>
               </div>
             );
           })}
 
           {/* Canvas Images & Screenshots Layer */}
-          {images.map((img) => {
+          {images.map((img, idx) => {
             const key = `image:${img.id}`;
             const pos = tempPos[key] ?? { x: img.posX, y: img.posY };
             const size = tempSize[img.id] ?? { w: img.width, h: img.height };
@@ -857,10 +877,20 @@ export function InfiniteCanvasWall({
                   zIndex: isDragging ? 45 : img.pinned ? 24 : 11,
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className={`theme-surface absolute top-0 left-0 flex flex-col overflow-hidden rounded-xl border transition-shadow ${
-                  isDragging ? 'shadow-2xl ring-2 ring-amber-500/60' : 'shadow-md'
-                }`}
+                className="absolute top-0 left-0"
               >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: 14 }}
+                  animate={{ opacity: 1, scale: isDragging ? 1.015 : 1, y: 0 }}
+                  transition={{
+                    duration: 0.3,
+                    delay: Math.min((notes.length + idx) * 0.045, 0.32),
+                    ease: EASE_OUT_EXPO,
+                  }}
+                  className={`theme-surface flex flex-col overflow-hidden rounded-xl border transition-shadow ${
+                    isDragging ? 'shadow-2xl ring-2 ring-amber-500/60' : 'shadow-md hover:shadow-lg'
+                  }`}
+                >
                 {/* Drag Header */}
                 <div
                   onPointerDown={(e) => startItemDrag(e, 'image', img.id, img.posX, img.posY)}
@@ -945,6 +975,7 @@ export function InfiniteCanvasWall({
                     <Expand className="h-3.5 w-3.5" />
                   </button>
                 </div>
+                </motion.div>
               </div>
             );
           })}
@@ -1060,17 +1091,18 @@ export function InfiniteCanvasWall({
       <AnimatePresence>
         {lightboxImage && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={modalBackdropVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             onClick={() => setLightboxImage(null)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              variants={modalPanelVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
               onClick={(e) => e.stopPropagation()}
               className="theme-surface relative flex max-h-[90vh] max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
             >
@@ -1102,15 +1134,17 @@ export function InfiniteCanvasWall({
       <AnimatePresence>
         {convertingNote && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={modalBackdropVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 10 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 10 }}
+              variants={modalPanelVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
               className="theme-surface w-full max-w-md rounded-2xl border p-6 shadow-xl"
             >
               <div className="mb-4 flex items-center justify-between">

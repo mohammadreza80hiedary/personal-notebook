@@ -22,16 +22,34 @@ import type {
   WorkspaceData,
 } from '../src/types';
 
-// Configurable persistent paths for Liara (/data and /data/uploads) or local dev
-export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
-export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(DATA_DIR, 'uploads'));
+function resolveWritableDir(preferred: string, fallback: string): string {
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    fs.accessSync(preferred, fs.constants.R_OK | fs.constants.W_OK);
+    return preferred;
+  } catch (err) {
+    if (preferred !== fallback) {
+      const code = (err as NodeJS.ErrnoException)?.code || 'ERR';
+      console.warn(
+        `[storage] Path "${preferred}" is not writable (${code}); falling back to "${fallback}".`
+      );
+      fs.mkdirSync(fallback, { recursive: true });
+      return fallback;
+    }
+    throw err;
+  }
+}
 
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-}
+// Configurable persistent paths for Liara (/data and /data/uploads) with safe local fallback
+const fallbackDataDir = path.join(process.cwd(), 'data');
+const preferredDataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : fallbackDataDir;
+export const DATA_DIR = resolveWritableDir(preferredDataDir, fallbackDataDir);
+
+const fallbackUploadDir = path.join(DATA_DIR, 'uploads');
+const preferredUploadDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : fallbackUploadDir;
+export const UPLOAD_DIR = resolveWritableDir(preferredUploadDir, fallbackUploadDir);
 
 const DB_PATH = path.join(DATA_DIR, 'mohammadreza-planner.sqlite');
 export const db = new Database(DB_PATH);

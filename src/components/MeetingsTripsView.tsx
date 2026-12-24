@@ -9,6 +9,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Meeting, Task, Trip } from '../types';
 import {
   addDaysJalali,
@@ -17,6 +18,13 @@ import {
   getTodayJalaliKey,
   toPersianDigits,
 } from '../utils/jalali';
+import {
+  SPRING_GENTLE,
+  SPRING_SNAPPY,
+  panelReveal,
+  staggerContainer,
+  staggerItem,
+} from '../utils/motion';
 import { JalaliDatePicker } from './JalaliDatePicker';
 
 interface MeetingsTripsViewProps {
@@ -94,7 +102,6 @@ export function MeetingsTripsView({
 }: MeetingsTripsViewProps) {
   const todayJ = getTodayJalaliKey();
 
-  // Extract unique people tags across meetings & tasks
   const allPeople = Array.from(
     new Set([
       ...meetings.flatMap((m) => m.peopleTags),
@@ -105,8 +112,8 @@ export function MeetingsTripsView({
   const [selectedPerson, setSelectedPerson] = useState<string>('all');
   const [showMeetingForm, setShowMeetingForm] = useState(false);
   const [showTripForm, setShowTripForm] = useState(false);
+  const [pulsedKey, setPulsedKey] = useState<string | null>(null);
 
-  // Meeting form
   const [mTitle, setMTitle] = useState('');
   const [mDateJ, setMDateJ] = useState(todayJ);
   const [mTime, setMTime] = useState('10:00');
@@ -114,7 +121,6 @@ export function MeetingsTripsView({
   const [mPeople, setMPeople] = useState('');
   const [mNotes, setMNotes] = useState('');
 
-  // Trip form
   const [tTitle, setTTitle] = useState('');
   const [tDest, setTDest] = useState('');
   const [tDepartJ, setTDepartJ] = useState(addDaysJalali(todayJ, 10));
@@ -132,6 +138,13 @@ export function MeetingsTripsView({
     selectedPerson === 'all'
       ? []
       : tasks.filter((t) => t.peopleTags.includes(selectedPerson));
+
+  const triggerPulse = (key: string) => {
+    setPulsedKey(key);
+    window.setTimeout(() => {
+      setPulsedKey((prev) => (prev === key ? null : prev));
+    }, 560);
+  };
 
   const handleMeetingSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -196,220 +209,287 @@ export function MeetingsTripsView({
               جلسات و هماهنگی با افراد
             </h2>
           </div>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.03, y: -1 }}
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_SNAPPY}
             onClick={() => setShowMeetingForm((v) => !v)}
-            className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap shrink-0"
+            className="theme-accent-bg flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>{showMeetingForm ? 'بستن فرم' : 'ثبت جلسه جدید'}</span>
-          </button>
+          </motion.button>
         </div>
 
         {/* Person / Team Filter Bar */}
         {allPeople.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-            <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">فیلتر بر اساس فرد/تیم:</span>
-            <button
-              type="button"
-              onClick={() => setSelectedPerson('all')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                selectedPerson === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              همه
-            </button>
-            {allPeople.map((person) => (
-              <button
-                key={person}
-                type="button"
-                onClick={() => setSelectedPerson(person)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  selectedPerson === person
-                    ? 'bg-teal-600 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                {person}
-              </button>
-            ))}
+          <div className="theme-surface flex flex-wrap items-center gap-1.5 rounded-xl border px-4 py-3">
+            <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
+              فیلتر بر اساس فرد/تیم:
+            </span>
+            {['all', ...allPeople].map((person) => {
+              const active = selectedPerson === person;
+              return (
+                <motion.button
+                  key={person}
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => setSelectedPerson(person)}
+                  className={`relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? 'text-white'
+                      : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/5'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="meetings-person-filter-pill"
+                      transition={SPRING_SNAPPY}
+                      className="theme-accent-bg absolute inset-0 rounded-md"
+                    />
+                  )}
+                  <span className="relative z-10">{person === 'all' ? 'همه' : person}</span>
+                </motion.button>
+              );
+            })}
           </div>
         )}
 
         {/* New Meeting Form */}
-        {showMeetingForm && (
-          <form
-            onSubmit={(e) => void handleMeetingSubmit(e)}
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AnimatePresence>
+          {showMeetingForm && (
+            <motion.form
+              variants={panelReveal}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              onSubmit={(e) => void handleMeetingSubmit(e)}
+              className="theme-surface space-y-3 rounded-xl border p-5"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  value={mTitle}
+                  onChange={(e) => setMTitle(e.target.value)}
+                  placeholder="عنوان جلسه یا هماهنگی..."
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <JalaliDatePicker value={mDateJ} onChange={(v) => v && setMDateJ(v)} />
+                <input
+                  type="time"
+                  value={mTime}
+                  onChange={(e) => setMTime(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <input
+                  type="text"
+                  value={mLocation}
+                  onChange={(e) => setMLocation(e.target.value)}
+                  placeholder="مکان یا لینک جلسه (اختیاری)"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
               <input
                 type="text"
-                required
-                value={mTitle}
-                onChange={(e) => setMTitle(e.target.value)}
-                placeholder="عنوان جلسه یا هماهنگی..."
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                value={mPeople}
+                onChange={(e) => setMPeople(e.target.value)}
+                placeholder="نام افراد یا تیم‌ها (با ویرگول جدا کنید، مثلاً: سارا، تیم فنی، دکتر رضایی)"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
-              <JalaliDatePicker value={mDateJ} onChange={(v) => v && setMDateJ(v)} />
-              <input
-                type="time"
-                value={mTime}
-                onChange={(e) => setMTime(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              <textarea
+                rows={2}
+                value={mNotes}
+                onChange={(e) => setMNotes(e.target.value)}
+                placeholder="دستور جلسه یا نکات هماهنگی..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
-              <input
-                type="text"
-                value={mLocation}
-                onChange={(e) => setMLocation(e.target.value)}
-                placeholder="مکان یا لینک جلسه (اختیاری)"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </div>
-            <input
-              type="text"
-              value={mPeople}
-              onChange={(e) => setMPeople(e.target.value)}
-              placeholder="نام افراد یا تیم‌ها (با ویرگول جدا کنید، مثلاً: سارا، تیم فنی، دکتر رضایی)"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-            <textarea
-              rows={2}
-              value={mNotes}
-              onChange={(e) => setMNotes(e.target.value)}
-              placeholder="دستور جلسه یا نکات هماهنگی..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowMeetingForm(false)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-              >
-                ذخیره جلسه
-              </button>
-            </div>
-          </form>
-        )}
+              <div className="flex justify-end gap-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => setShowMeetingForm(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                >
+                  انصراف
+                </motion.button>
+                <motion.button
+                  type="submit"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_SNAPPY}
+                  className="theme-accent-bg rounded-lg px-4 py-1.5 text-xs font-semibold"
+                >
+                  ذخیره جلسه
+                </motion.button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
 
         {/* Meetings List */}
-        <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          animate="visible"
+          className="theme-surface divide-y divide-black/5 rounded-xl border dark:divide-white/5"
+        >
           {filteredMeetings.length === 0 ? (
             <p className="py-10 text-center text-xs text-slate-400 dark:text-slate-500">
               جلسه‌ای مطابق فیلتر انتخاب‌شده یافت نشد.
             </p>
           ) : (
-            filteredMeetings.map((m) => (
-              <div key={m.id} className="flex items-start gap-3 p-4">
-                <button
-                  type="button"
-                  onClick={() => void onToggleMeeting(m.id, !m.done)}
-                  className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors ${
-                    m.done
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
-                  }`}
+            filteredMeetings.map((m) => {
+              const isPulsing = pulsedKey === `m:${m.id}`;
+              return (
+                <motion.div
+                  key={m.id}
+                  layout
+                  variants={staggerItem}
+                  whileHover={{ x: -3 }}
+                  transition={SPRING_SNAPPY}
+                  className="flex items-start gap-3 p-4 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
                 >
-                  {m.done && <Check className="h-3 w-3" />}
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div
-                    className={`text-sm font-semibold ${
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.15 }}
+                    whileTap={{ scale: 0.84 }}
+                    transition={SPRING_SNAPPY}
+                    onClick={() => {
+                      if (!m.done) triggerPulse(`m:${m.id}`);
+                      void onToggleMeeting(m.id, !m.done);
+                    }}
+                    className={`relative mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
                       m.done
-                        ? 'text-slate-400 line-through dark:text-slate-500'
-                        : 'text-slate-900 dark:text-slate-100'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
                     }`}
                   >
-                    {m.title}
+                    {isPulsing && (
+                      <span
+                        aria-hidden="true"
+                        className="check-ring-pulse pointer-events-none absolute inset-0 rounded border-2 border-emerald-500"
+                      />
+                    )}
+                    <AnimatePresence initial={false}>
+                      {m.done && (
+                        <motion.span
+                          key="m-chk"
+                          initial={{ scale: 0, rotate: -25 }}
+                          animate={{ scale: 1, rotate: 0 }}
+                          exit={{ scale: 0, opacity: 0 }}
+                          transition={SPRING_SNAPPY}
+                        >
+                          <Check className="h-3 w-3" />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
+                  <div className="min-w-0 flex-1">
+                    <motion.div
+                      animate={{ opacity: m.done ? 0.55 : 1 }}
+                      transition={{ duration: 0.22 }}
+                      className={`text-sm font-semibold ${
+                        m.done
+                          ? 'text-slate-400 line-through dark:text-slate-500'
+                          : 'text-slate-900 dark:text-slate-100'
+                      }`}
+                    >
+                      {m.title}
+                    </motion.div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                        {formatJalaliShort(m.dateJ)}
+                      </span>
+                      {m.timeStr && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="h-3 w-3" />
+                            {toPersianDigits(m.timeStr)}
+                          </span>
+                        </>
+                      )}
+                      {m.location && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {m.location}
+                          </span>
+                        </>
+                      )}
+                      {m.peopleTags.length > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="theme-accent-text font-medium">
+                            {m.peopleTags.join('، ')}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    {m.notes && (
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                        {m.notes}
+                      </p>
+                    )}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                      {formatJalaliShort(m.dateJ)}
-                    </span>
-                    {m.timeStr && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 tabular-nums">
-                          <Clock className="h-3 w-3" />
-                          {toPersianDigits(m.timeStr)}
-                        </span>
-                      </>
-                    )}
-                    {m.location && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3" />
-                          {m.location}
-                        </span>
-                      </>
-                    )}
-                    {m.peopleTags.length > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-medium text-teal-700 dark:text-teal-400">
-                          {m.peopleTags.join('، ')}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  {m.notes && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                      {m.notes}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void onDeleteMeeting(m.id)}
-                  className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                  title="حذف جلسه"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.15 }}
+                    whileTap={{ scale: 0.85 }}
+                    transition={SPRING_SNAPPY}
+                    onClick={() => void onDeleteMeeting(m.id)}
+                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                    title="حذف جلسه"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </motion.button>
+                </motion.div>
+              );
+            })
           )}
-        </div>
+        </motion.div>
 
         {/* Linked Tasks for Selected Person */}
-        {selectedPerson !== 'all' && (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-              کارهای مرتبط با «{selectedPerson}» ({toPersianDigits(filteredPersonTasks.length)} مورد)
-            </h3>
-            {filteredPersonTasks.length === 0 ? (
-              <p className="text-xs text-slate-400">تسک مرتبطی با این فرد ثبت نشده است.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredPersonTasks.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between py-2 text-xs">
-                    <span
-                      className={
-                        t.done
-                          ? 'text-slate-400 line-through'
-                          : 'font-medium text-slate-800 dark:text-slate-200'
-                      }
-                    >
-                      {t.title}
-                    </span>
-                    <span className="text-slate-400 tabular-nums">
-                      {t.dueDateJ ? formatJalaliShort(t.dueDateJ) : 'بدون تاریخ'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <AnimatePresence>
+          {selectedPerson !== 'all' && (
+            <motion.div
+              variants={panelReveal}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="theme-surface rounded-xl border p-4"
+            >
+              <h3 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                کارهای مرتبط با «{selectedPerson}» ({toPersianDigits(filteredPersonTasks.length)} مورد)
+              </h3>
+              {filteredPersonTasks.length === 0 ? (
+                <p className="text-xs text-slate-400">تسک مرتبطی با این فرد ثبت نشده است.</p>
+              ) : (
+                <ul className="divide-y divide-black/5 dark:divide-white/5">
+                  {filteredPersonTasks.map((t) => (
+                    <li key={t.id} className="flex items-center justify-between py-2 text-xs">
+                      <span
+                        className={
+                          t.done
+                            ? 'text-slate-400 line-through'
+                            : 'font-medium text-slate-800 dark:text-slate-200'
+                        }
+                      >
+                        {t.title}
+                      </span>
+                      <span className="text-slate-400 tabular-nums">
+                        {t.dueDateJ ? formatJalaliShort(t.dueDateJ) : 'بدون تاریخ'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* Left Column (5 cols): Trips & Packing Checklists */}
@@ -421,105 +501,124 @@ export function MeetingsTripsView({
               چک‌لیست سفرها
             </h2>
           </div>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.03, y: -1 }}
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_SNAPPY}
             onClick={() => setShowTripForm((v) => !v)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="theme-surface flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/5 whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>{showTripForm ? 'بستن فرم' : 'سفر جدید از قالب'}</span>
-          </button>
+          </motion.button>
         </div>
 
-        {showTripForm && (
-          <form
-            onSubmit={(e) => void handleTripSubmit(e)}
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
-                انتخاب قالب آماده چک‌لیست
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {Object.entries(TRIP_TEMPLATES).map(([key, tpl]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => applyTripTemplate(key)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      tTemplate === key
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {tpl.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={tTitle}
-                onChange={(e) => setTTitle(e.target.value)}
-                placeholder="عنوان سفر"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-              <input
-                type="text"
-                value={tDest}
-                onChange={(e) => setTDest(e.target.value)}
-                placeholder="مقصد"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
+        <AnimatePresence>
+          {showTripForm && (
+            <motion.form
+              variants={panelReveal}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              onSubmit={(e) => void handleTripSubmit(e)}
+              className="theme-surface space-y-3 rounded-xl border p-5"
+            >
               <div>
-                <label className="mb-1 block text-[11px] text-slate-500">تاریخ رفت</label>
-                <JalaliDatePicker value={tDepartJ} onChange={(v) => v && setTDepartJ(v)} />
+                <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                  انتخاب قالب آماده چک‌لیست
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(TRIP_TEMPLATES).map(([key, tpl]) => (
+                    <motion.button
+                      key={key}
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => applyTripTemplate(key)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        tTemplate === key
+                          ? 'theme-accent-bg'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {tpl.label}
+                    </motion.button>
+                  ))}
+                </div>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={tTitle}
+                  onChange={(e) => setTTitle(e.target.value)}
+                  placeholder="عنوان سفر"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <input
+                  type="text"
+                  value={tDest}
+                  onChange={(e) => setTDest(e.target.value)}
+                  placeholder="مقصد"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">تاریخ رفت</label>
+                  <JalaliDatePicker value={tDepartJ} onChange={(v) => v && setTDepartJ(v)} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">ددلاین آماده‌سازی</label>
+                  <JalaliDatePicker value={tPrepJ} onChange={(v) => v && setTPrepJ(v)} />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-1 block text-[11px] text-slate-500">ددلاین آماده‌سازی</label>
-                <JalaliDatePicker value={tPrepJ} onChange={(v) => v && setTPrepJ(v)} />
+                <label className="mb-1 block text-[11px] text-slate-500">
+                  آیتم‌های چک‌لیست (هر خط یک مورد)
+                </label>
+                <textarea
+                  rows={4}
+                  value={tItemsText}
+                  onChange={(e) => setTItemsText(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
               </div>
-            </div>
 
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-500">
-                آیتم‌های چک‌لیست (هر خط یک مورد)
-              </label>
-              <textarea
-                rows={4}
-                value={tItemsText}
-                onChange={(e) => setTItemsText(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowTripForm(false)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-              >
-                ایجاد چک‌لیست سفر
-              </button>
-            </div>
-          </form>
-        )}
+              <div className="flex justify-end gap-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => setShowTripForm(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                >
+                  انصراف
+                </motion.button>
+                <motion.button
+                  type="submit"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_SNAPPY}
+                  className="theme-accent-bg rounded-lg px-4 py-1.5 text-xs font-semibold"
+                >
+                  ایجاد چک‌لیست سفر
+                </motion.button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
 
         {trips.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-900">
+          <div className="theme-surface rounded-xl border border-dashed py-10 text-center text-xs text-slate-400">
             هنوز سفری برنامه‌ریزی نشده است.
           </div>
         ) : (
-          <div className="space-y-4">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="space-y-4"
+          >
             {trips.map((tr) => {
               const daysToDeparture = diffDaysJalali(todayJ, tr.departureDateJ);
               const isApproaching = daysToDeparture >= 0 && daysToDeparture <= 14;
@@ -528,12 +627,13 @@ export function MeetingsTripsView({
               const progress = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
 
               return (
-                <div
+                <motion.div
                   key={tr.id}
-                  className={`rounded-xl border bg-white p-5 dark:bg-slate-900 ${
-                    isApproaching
-                      ? 'border-amber-400/80 dark:border-amber-600/70'
-                      : 'border-slate-200 dark:border-slate-800'
+                  layout
+                  variants={staggerItem}
+                  whileHover={{ y: -3, transition: SPRING_SNAPPY }}
+                  className={`theme-surface rounded-xl border p-5 shadow-xs transition-shadow hover:shadow-md ${
+                    isApproaching ? 'border-amber-400/80 dark:border-amber-600/70' : ''
                   }`}
                 >
                   {isApproaching && (
@@ -558,69 +658,111 @@ export function MeetingsTripsView({
                         <span>ددلاین آماده‌سازی: {formatJalaliShort(tr.prepDeadlineJ)}</span>
                       </div>
                     </div>
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={{ scale: 1.15 }}
+                      whileTap={{ scale: 0.85 }}
+                      transition={SPRING_SNAPPY}
                       onClick={() => void onDeleteTrip(tr.id)}
                       className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                       title="حذف سفر"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </motion.button>
                   </div>
 
-                  {/* Progress */}
+                  {/* Smooth Spring Progress */}
                   <div className="mt-3">
                     <div className="mb-1 flex justify-between text-xs tabular-nums text-slate-500">
                       <span>آمادگی سفر</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {toPersianDigits(doneItems)} از {toPersianDigits(totalItems)} ({toPersianDigits(progress)}٪)
+                        {toPersianDigits(doneItems)} از {toPersianDigits(totalItems)} (
+                        {toPersianDigits(progress)}٪)
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-amber-500 transition-all"
-                        style={{ width: `${progress}%` }}
+                    <div className="theme-subtle h-1.5 w-full overflow-hidden rounded-full">
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: progress / 100 }}
+                        transition={SPRING_GENTLE}
+                        style={{ transformOrigin: 'right center' }}
+                        className="h-full w-full rounded-full bg-amber-500"
                       />
                     </div>
                   </div>
 
                   {/* Checklist Items */}
-                  <ul className="mt-3.5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                    {tr.items.map((item) => (
-                      <li key={item.id} className="group flex items-center justify-between gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => void onToggleTripItem(item.id, !item.done)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-right"
+                  <ul className="mt-3.5 space-y-2 border-t border-black/5 pt-3 dark:border-white/5">
+                    {tr.items.map((item) => {
+                      const isPulsing = pulsedKey === `ti:${item.id}`;
+                      return (
+                        <li
+                          key={item.id}
+                          className="group flex items-center justify-between gap-2 text-xs"
                         >
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                              item.done
-                                ? 'border-emerald-600 bg-emerald-600 text-white'
-                                : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!item.done) triggerPulse(`ti:${item.id}`);
+                              void onToggleTripItem(item.id, !item.done);
+                            }}
+                            className="flex min-w-0 flex-1 items-center gap-2 text-right"
                           >
-                            {item.done && <Check className="h-3 w-3" />}
-                          </span>
-                          <span
-                            className={
-                              item.done
-                                ? 'text-slate-400 line-through'
-                                : 'text-slate-700 dark:text-slate-200'
-                            }
+                            <motion.span
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.84 }}
+                              transition={SPRING_SNAPPY}
+                              className={`relative flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
+                                item.done
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
+                              }`}
+                            >
+                              {isPulsing && (
+                                <span
+                                  aria-hidden="true"
+                                  className="check-ring-pulse pointer-events-none absolute inset-0 rounded border-2 border-emerald-500"
+                                />
+                              )}
+                              <AnimatePresence initial={false}>
+                                {item.done && (
+                                  <motion.span
+                                    key="ti-chk"
+                                    initial={{ scale: 0, rotate: -25 }}
+                                    animate={{ scale: 1, rotate: 0 }}
+                                    exit={{ scale: 0, opacity: 0 }}
+                                    transition={SPRING_SNAPPY}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </motion.span>
+                                )}
+                              </AnimatePresence>
+                            </motion.span>
+                            <motion.span
+                              animate={{ opacity: item.done ? 0.55 : 1 }}
+                              transition={{ duration: 0.22 }}
+                              className={
+                                item.done
+                                  ? 'text-slate-400 line-through'
+                                  : 'text-slate-700 dark:text-slate-200'
+                              }
+                            >
+                              {item.title}
+                            </motion.span>
+                          </button>
+                          <motion.button
+                            type="button"
+                            whileHover={{ scale: 1.15 }}
+                            whileTap={{ scale: 0.85 }}
+                            transition={SPRING_SNAPPY}
+                            onClick={() => void onDeleteTripItem(item.id)}
+                            className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
                           >
-                            {item.title}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteTripItem(item.id)}
-                          className="rounded p-0.5 text-slate-400 opacity-0 hover:text-rose-600 group-hover:opacity-100"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </li>
-                    ))}
+                            <Trash2 className="h-3 w-3" />
+                          </motion.button>
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   {/* Add item */}
@@ -642,10 +784,13 @@ export function MeetingsTripsView({
                         }
                       }}
                       placeholder="افزودن آیتم به چک‌لیست سفر..."
-                      className="flex-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                      className="theme-subtle flex-1 rounded-md border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:text-slate-100"
                     />
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.94 }}
+                      transition={SPRING_SNAPPY}
                       onClick={() => {
                         const val = (newTripItemDrafts[tr.id] ?? '').trim();
                         if (val) {
@@ -656,12 +801,12 @@ export function MeetingsTripsView({
                       className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       افزودن
-                    </button>
+                    </motion.button>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
         )}
       </section>
     </div>

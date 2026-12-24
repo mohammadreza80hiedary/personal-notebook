@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Archive, BarChart3, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import type { Category, Task } from '../types';
 import {
   formatJalaliShort,
@@ -10,6 +11,13 @@ import {
   parseJalaliKey,
   toPersianDigits,
 } from '../utils/jalali';
+import {
+  EASE_OUT_EXPO,
+  SPRING_GENTLE,
+  SPRING_SNAPPY,
+  staggerContainer,
+  staggerItem,
+} from '../utils/motion';
 
 interface AnalyticsArchiveViewProps {
   tasks: Task[];
@@ -36,17 +44,14 @@ export function AnalyticsArchiveView({
   const inRange = (d: string | null, start: string, end: string) =>
     d !== null && d >= start && d <= end;
 
-  // Week planned vs completed
   const weekPlanned = tasks.filter((t) => inRange(t.dueDateJ, weekRange.startJ, weekRange.endJ));
   const weekDone = weekPlanned.filter((t) => t.done).length;
   const weekPct = weekPlanned.length > 0 ? Math.round((weekDone / weekPlanned.length) * 100) : 0;
 
-  // Month planned vs completed
   const monthPlanned = tasks.filter((t) => inRange(t.dueDateJ, monthRange.startJ, monthRange.endJ));
   const monthDone = monthPlanned.filter((t) => t.done).length;
   const monthPct = monthPlanned.length > 0 ? Math.round((monthDone / monthPlanned.length) * 100) : 0;
 
-  // Category breakdown for current month
   const categoryStats = categories
     .map((cat) => {
       const catTasks = monthPlanned.filter((t) => t.categoryId === cat.id);
@@ -60,7 +65,6 @@ export function AnalyticsArchiveView({
     })
     .filter((s) => s.planned > 0);
 
-  // Archive: all completed tasks sorted by completion date desc
   const completedTasks = tasks
     .filter((t) => t.done)
     .filter((t) => (archiveCategory === 'all' ? true : t.categoryId === archiveCategory))
@@ -73,16 +77,27 @@ export function AnalyticsArchiveView({
         t.peopleTags.some((p) => p.toLowerCase().includes(q))
       );
     })
-    .sort((a, b) => (b.completedAtJ ?? b.dueDateJ ?? '').localeCompare(a.completedAtJ ?? a.dueDateJ ?? ''));
+    .sort((a, b) =>
+      (b.completedAtJ ?? b.dueDateJ ?? '').localeCompare(a.completedAtJ ?? a.dueDateJ ?? '')
+    );
 
   return (
     <div className="space-y-6">
       {/* Planned vs Completed Summary */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <motion.section
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2"
+      >
+        <motion.div
+          variants={staggerItem}
+          whileHover={{ y: -3, transition: SPRING_SNAPPY }}
+          className="theme-surface rounded-xl border p-5 shadow-xs transition-shadow hover:shadow-md"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <BarChart3 className="theme-accent-text h-4 w-4" />
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 عملکرد هفته جاری
               </h2>
@@ -104,23 +119,30 @@ export function AnalyticsArchiveView({
                 نسبت کارهای تکمیل‌شده به کارهای برنامه‌ریزی‌شده در این هفته
               </p>
             </div>
-            <span className="text-xl font-bold text-teal-700 tabular-nums dark:text-teal-400">
+            <span className="theme-accent-text text-xl font-bold tabular-nums">
               {toPersianDigits(weekPct)}٪
             </span>
           </div>
 
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-teal-600 transition-all dark:bg-teal-500"
-              style={{ width: `${weekPct}%` }}
+          <div className="theme-subtle mt-3 h-2 w-full overflow-hidden rounded-full">
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: weekPct / 100 }}
+              transition={SPRING_GENTLE}
+              style={{ backgroundColor: 'var(--accent)', transformOrigin: 'right center' }}
+              className="h-full w-full rounded-full"
             />
           </div>
-        </div>
+        </motion.div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <motion.div
+          variants={staggerItem}
+          whileHover={{ y: -3, transition: SPRING_SNAPPY }}
+          className="theme-surface rounded-xl border p-5 shadow-xs transition-shadow hover:shadow-md"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <BarChart3 className="theme-accent-text h-4 w-4" />
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 عملکرد ماه {JALALI_MONTHS[parsedToday.jm - 1]} {toPersianDigits(parsedToday.jy)}
               </h2>
@@ -140,29 +162,42 @@ export function AnalyticsArchiveView({
                 خلاصه پیشرفت کلی در ماه شمسی جاری
               </p>
             </div>
-            <span className="text-xl font-bold text-teal-700 tabular-nums dark:text-teal-400">
+            <span className="theme-accent-text text-xl font-bold tabular-nums">
               {toPersianDigits(monthPct)}٪
             </span>
           </div>
 
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-teal-600 transition-all dark:bg-teal-500"
-              style={{ width: `${monthPct}%` }}
+          <div className="theme-subtle mt-3 h-2 w-full overflow-hidden rounded-full">
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: monthPct / 100 }}
+              transition={{ ...SPRING_GENTLE, delay: 0.08 }}
+              style={{ backgroundColor: 'var(--accent)', transformOrigin: 'right center' }}
+              className="h-full w-full rounded-full"
             />
           </div>
-        </div>
-      </section>
+        </motion.div>
+      </motion.section>
 
       {/* Category Breakdown */}
       {categoryStats.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.08, ease: EASE_OUT_EXPO }}
+          className="theme-surface rounded-xl border p-5"
+        >
           <h3 className="mb-4 text-sm font-bold text-slate-900 dark:text-slate-100">
             تفکیک پیشرفت ماهانه بر اساس دسته‌بندی
           </h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {categoryStats.map(({ cat, planned, done, pct }) => (
-              <div key={cat.id} className="space-y-1.5">
+              <motion.div key={cat.id} variants={staggerItem} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                     <span
@@ -175,21 +210,29 @@ export function AnalyticsArchiveView({
                     {toPersianDigits(done)} / {toPersianDigits(planned)} ({toPersianDigits(pct)}٪)
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${pct}%`, backgroundColor: cat.color }}
+                <div className="theme-subtle h-1.5 w-full overflow-hidden rounded-full">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: pct / 100 }}
+                    transition={SPRING_GENTLE}
+                    className="h-full w-full rounded-full"
+                    style={{ backgroundColor: cat.color, transformOrigin: 'right center' }}
                   />
                 </div>
-              </div>
+              </motion.div>
             ))}
-          </div>
-        </section>
+          </motion.div>
+        </motion.section>
       )}
 
       {/* Searchable Completed Tasks Archive */}
-      <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, delay: 0.14, ease: EASE_OUT_EXPO }}
+        className="theme-surface rounded-xl border"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-4 dark:border-white/5">
           <div className="flex items-center gap-2">
             <Archive className="h-4.5 w-4.5 text-slate-500 dark:text-slate-400" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -208,14 +251,14 @@ export function AnalyticsArchiveView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجو در عنوان، یادداشت یا افراد..."
-                className="w-64 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-3 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="theme-subtle w-64 rounded-lg border border-slate-200/80 py-1.5 pr-8 pl-3 text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:text-slate-100"
               />
             </div>
 
             <select
               value={archiveCategory}
               onChange={(e) => setArchiveCategory(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+              className="theme-subtle rounded-lg border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="all">همه دسته‌ها</option>
               {categories.map((c) => (
@@ -235,20 +278,20 @@ export function AnalyticsArchiveView({
           ) : (
             <table className="w-full text-right text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <tr className="border-b border-black/5 text-xs text-slate-500 dark:border-white/5 dark:text-slate-400">
                   <th className="px-5 py-3 font-medium">عنوان کار</th>
                   <th className="px-4 py-3 font-medium">دسته‌بندی</th>
                   <th className="px-4 py-3 font-medium">تاریخ تکمیل</th>
                   <th className="px-5 py-3 text-left font-medium">عملیات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-black/5 dark:divide-white/5">
                 {completedTasks.map((t) => {
                   const cat = t.categoryId ? catMap.get(t.categoryId) : undefined;
                   return (
                     <tr
                       key={t.id}
-                      className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      className="transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
                     >
                       <td className="px-5 py-3">
                         <div className="font-medium text-slate-800 dark:text-slate-200">
@@ -282,22 +325,28 @@ export function AnalyticsArchiveView({
                       </td>
                       <td className="px-5 py-3 text-left">
                         <div className="inline-flex items-center gap-1">
-                          <button
+                          <motion.button
                             type="button"
+                            whileHover={{ scale: 1.15 }}
+                            whileTap={{ scale: 0.85 }}
+                            transition={SPRING_SNAPPY}
                             onClick={() => void onRestoreTask(t.id)}
                             title="بازگردانی به لیست فعال"
-                            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-700 dark:hover:bg-slate-800 dark:hover:text-teal-400"
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-black/5 hover:text-teal-700 dark:hover:bg-white/10 dark:hover:text-teal-400"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
-                          </button>
-                          <button
+                          </motion.button>
+                          <motion.button
                             type="button"
+                            whileHover={{ scale: 1.15 }}
+                            whileTap={{ scale: 0.85 }}
+                            transition={SPRING_SNAPPY}
                             onClick={() => void onDeleteTask(t.id)}
                             title="حذف دائم"
                             className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          </motion.button>
                         </div>
                       </td>
                     </tr>
@@ -307,7 +356,7 @@ export function AnalyticsArchiveView({
             </table>
           )}
         </div>
-      </section>
+      </motion.section>
     </div>
   );
 }

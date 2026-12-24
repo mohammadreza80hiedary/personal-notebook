@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Plus, Target, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Category, Goal, GoalHorizon } from '../types';
 import {
   addDaysJalali,
@@ -8,6 +9,13 @@ import {
   getTodayJalaliKey,
   toPersianDigits,
 } from '../utils/jalali';
+import {
+  SPRING_GENTLE,
+  SPRING_SNAPPY,
+  panelReveal,
+  staggerContainer,
+  staggerItem,
+} from '../utils/motion';
 import { JalaliDatePicker } from './JalaliDatePicker';
 
 interface GoalsViewProps {
@@ -47,8 +55,8 @@ export function GoalsView({
 
   const [horizonFilter, setHorizonFilter] = useState<'all' | GoalHorizon>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [pulsedSubtaskId, setPulsedSubtaskId] = useState<string | null>(null);
 
-  // Create form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [horizon, setHorizon] = useState<GoalHorizon>('6m');
@@ -56,7 +64,6 @@ export function GoalsView({
   const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ?? '');
   const [initialSubtasksText, setInitialSubtasksText] = useState('');
 
-  // Per-goal new subtask input
   const [subtaskDrafts, setSubtaskDrafts] = useState<Record<string, string>>({});
 
   const filteredGoals = goals.filter((g) =>
@@ -99,173 +106,208 @@ export function GoalsView({
     setSubtaskDrafts((prev) => ({ ...prev, [goalId]: '' }));
   };
 
+  const handleToggleSubtaskClick = (subtaskId: string, currentlyDone: boolean) => {
+    if (!currentlyDone) {
+      setPulsedSubtaskId(subtaskId);
+      window.setTimeout(() => {
+        setPulsedSubtaskId((prev) => (prev === subtaskId ? null : prev));
+      }, 560);
+    }
+    void onToggleSubtask(subtaskId, !currentlyDone);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setHorizonFilter('all')}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-              horizonFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-            }`}
-          >
-            همه افق‌ها ({toPersianDigits(goals.length)})
-          </button>
-          {HORIZON_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setHorizonFilter(opt.value)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                horizonFilter === opt.value
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+          {([
+            { value: 'all' as const, label: `همه افق‌ها (${toPersianDigits(goals.length)})` },
+            ...HORIZON_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label })),
+          ]).map((tab) => {
+            const active = horizonFilter === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setHorizonFilter(tab.value)}
+                className={`relative z-10 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'text-slate-900 dark:text-slate-100'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="goals-horizon-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 -z-10 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.03, y: -1 }}
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_SNAPPY}
           onClick={() => setShowCreateForm((v) => !v)}
-          className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-700 whitespace-nowrap shrink-0"
+          className="theme-accent-bg flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>{showCreateForm ? 'بستن فرم' : 'تعریف هدف بلندمدت جدید'}</span>
-        </button>
+        </motion.button>
       </div>
 
       {/* Create Goal Form */}
-      {showCreateForm && (
-        <form
-          onSubmit={(e) => void handleCreate(e)}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            ثبت هدف بلندمدت جدید
-          </h3>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <AnimatePresence>
+        {showCreateForm && (
+          <motion.form
+            variants={panelReveal}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onSubmit={(e) => void handleCreate(e)}
+            className="theme-surface space-y-4 rounded-xl border p-6"
+          >
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              ثبت هدف بلندمدت جدید
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  عنوان هدف
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="مثلاً: انتشار مقاله علمی یا راه‌اندازی کسب‌وکار مستقل"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    بازه زمانی (افق)
+                  </label>
+                  <select
+                    value={horizon}
+                    onChange={(e) => handleHorizonChange(e.target.value as GoalHorizon)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    {HORIZON_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        افق {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    دسته‌بندی
+                  </label>
+                  <select
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">بدون دسته</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  تاریخ ددلاین شمسی
+                </label>
+                <JalaliDatePicker
+                  value={deadlineJ}
+                  onChange={(val) => val && setDeadlineJ(val)}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  توضیحات کوتاه
+                </label>
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="معیار موفقیت یا جزئیات مهم این هدف..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                عنوان هدف
+                زیرتسک‌های اولیه (هر خط یک زیرتسک — نوار پیشرفت خودکار محاسبه می‌شود)
               </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثلاً: انتشار مقاله علمی یا راه‌اندازی کسب‌وکار مستقل"
+              <textarea
+                rows={3}
+                value={initialSubtasksText}
+                onChange={(e) => setInitialSubtasksText(e.target.value)}
+                placeholder={'گام اول...\nگام دوم...\nگام سوم...'}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  بازه زمانی (افق)
-                </label>
-                <select
-                  value={horizon}
-                  onChange={(e) => handleHorizonChange(e.target.value as GoalHorizon)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  {HORIZON_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      افق {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  دسته‌بندی
-                </label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  <option value="">بدون دسته</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex justify-end gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setShowCreateForm(false)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                انصراف
+              </motion.button>
+              <motion.button
+                type="submit"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_SNAPPY}
+                className="theme-accent-bg rounded-lg px-4 py-2 text-xs font-semibold"
+              >
+                ذخیره هدف
+              </motion.button>
             </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                تاریخ ددلاین شمسی
-              </label>
-              <JalaliDatePicker
-                value={deadlineJ}
-                onChange={(val) => val && setDeadlineJ(val)}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                توضیحات کوتاه
-              </label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="معیار موفقیت یا جزئیات مهم این هدف..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-              زیرتسک‌های اولیه (هر خط یک زیرتسک — نوار پیشرفت خودکار محاسبه می‌شود)
-            </label>
-            <textarea
-              rows={3}
-              value={initialSubtasksText}
-              onChange={(e) => setInitialSubtasksText(e.target.value)}
-              placeholder={'گام اول...\nگام دوم...\nگام سوم...'}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              انصراف
-            </button>
-            <button
-              type="submit"
-              className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-            >
-              ذخیره هدف
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Goals Grid */}
+      {/* Goals Grid with Staggered Entrance */}
       {filteredGoals.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white py-14 text-center dark:border-slate-700 dark:bg-slate-900">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="theme-surface rounded-xl border border-dashed py-14 text-center"
+        >
           <Target className="mx-auto mb-3 h-8 w-8 text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
             هدفی در این بازه ثبت نشده است.
           </p>
-        </div>
+        </motion.div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <motion.div
+          key={horizonFilter}
+          variants={staggerContainer}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-2"
+        >
           {filteredGoals.map((goal) => {
             const total = goal.subtasks.length;
             const doneCount = goal.subtasks.filter((s) => s.done).length;
@@ -276,15 +318,18 @@ export function GoalsView({
               HORIZON_OPTIONS.find((o) => o.value === goal.horizon)?.label ?? goal.horizon;
 
             return (
-              <div
+              <motion.div
                 key={goal.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                layout
+                variants={staggerItem}
+                whileHover={{ y: -4, transition: SPRING_SNAPPY }}
+                className="theme-surface flex flex-col justify-between rounded-xl border p-5 shadow-xs transition-shadow hover:shadow-md"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-teal-700 dark:text-teal-400">
+                        <span className="theme-accent-text font-semibold">
                           افق {horizonLabel}
                         </span>
                         {cat && (
@@ -328,83 +373,136 @@ export function GoalsView({
                           ? `${toPersianDigits(Math.abs(daysLeft))} روز گذشته`
                           : `${toPersianDigits(daysLeft)} روز مانده`}
                       </span>
-                      <button
+                      <motion.button
                         type="button"
+                        whileHover={{ scale: 1.15 }}
+                        whileTap={{ scale: 0.85 }}
+                        transition={SPRING_SNAPPY}
                         onClick={() => void onDeleteGoal(goal.id)}
                         title="حذف هدف"
                         className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </motion.button>
                     </div>
                   </div>
 
-                  {/* Progress */}
+                  {/* Smooth Spring Progress */}
                   <div className="mt-4">
                     <div className="mb-1.5 flex items-center justify-between text-xs tabular-nums">
                       <span className="text-slate-500 dark:text-slate-400">
                         پیشرفت ({toPersianDigits(doneCount)} از {toPersianDigits(total)} زیرتسک)
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                      <motion.span
+                        key={progress}
+                        initial={{ scale: 1.2, opacity: 0.7 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={SPRING_SNAPPY}
+                        className="font-bold text-slate-900 dark:text-slate-100"
+                      >
                         {toPersianDigits(progress)}٪
-                      </span>
+                      </motion.span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-teal-600 transition-all duration-300 dark:bg-teal-500"
-                        style={{ width: `${progress}%` }}
+                    <div className="theme-subtle h-2 w-full overflow-hidden rounded-full">
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: progress / 100 }}
+                        transition={SPRING_GENTLE}
+                        style={{
+                          backgroundColor: 'var(--accent)',
+                          transformOrigin: 'right center',
+                        }}
+                        className="h-full w-full rounded-full"
                       />
                     </div>
                   </div>
 
                   {/* Subtasks */}
-                  <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-4 border-t border-black/5 pt-3 dark:border-white/5">
                     <ul className="space-y-2">
-                      {goal.subtasks.map((st) => (
-                        <li
-                          key={st.id}
-                          className="group flex items-center justify-between gap-2 text-sm"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => void onToggleSubtask(st.id, !st.done)}
-                            className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
+                      {goal.subtasks.map((st) => {
+                        const isPulsing = pulsedSubtaskId === st.id;
+                        return (
+                          <li
+                            key={st.id}
+                            className="group flex items-center justify-between gap-2 text-sm"
                           >
-                            <span
-                              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors ${
-                                st.done
-                                  ? 'border-teal-600 bg-teal-600 text-white'
-                                  : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
-                              }`}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSubtaskClick(st.id, st.done)}
+                              className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
                             >
-                              {st.done && <Check className="h-3 w-3" />}
-                            </span>
-                            <span
-                              className={
-                                st.done
-                                  ? 'text-slate-400 line-through dark:text-slate-500'
-                                  : 'text-slate-800 dark:text-slate-200'
-                              }
+                              <motion.span
+                                whileHover={{ scale: 1.15 }}
+                                whileTap={{ scale: 0.84 }}
+                                transition={SPRING_SNAPPY}
+                                style={
+                                  st.done
+                                    ? {
+                                        backgroundColor: 'var(--accent)',
+                                        borderColor: 'var(--accent)',
+                                      }
+                                    : undefined
+                                }
+                                className={`relative flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
+                                  st.done
+                                    ? 'text-white'
+                                    : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950'
+                                }`}
+                              >
+                                {isPulsing && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="check-ring-pulse pointer-events-none absolute inset-0 rounded border-2"
+                                    style={{ borderColor: 'var(--accent)' }}
+                                  />
+                                )}
+                                <AnimatePresence initial={false}>
+                                  {st.done && (
+                                    <motion.span
+                                      key="goal-st-chk"
+                                      initial={{ scale: 0, rotate: -25 }}
+                                      animate={{ scale: 1, rotate: 0 }}
+                                      exit={{ scale: 0, opacity: 0 }}
+                                      transition={SPRING_SNAPPY}
+                                    >
+                                      <Check className="h-3 w-3" />
+                                    </motion.span>
+                                  )}
+                                </AnimatePresence>
+                              </motion.span>
+                              <motion.span
+                                animate={{ opacity: st.done ? 0.55 : 1 }}
+                                transition={{ duration: 0.22 }}
+                                className={
+                                  st.done
+                                    ? 'text-slate-400 line-through dark:text-slate-500'
+                                    : 'text-slate-800 dark:text-slate-200'
+                                }
+                              >
+                                {st.title}
+                              </motion.span>
+                            </button>
+                            <motion.button
+                              type="button"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.85 }}
+                              transition={SPRING_SNAPPY}
+                              onClick={() => void onDeleteSubtask(st.id)}
+                              className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100 dark:hover:text-rose-400"
+                              title="حذف زیرتسک"
                             >
-                              {st.title}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void onDeleteSubtask(st.id)}
-                            className="rounded p-1 text-slate-400 opacity-0 hover:text-rose-600 group-hover:opacity-100 dark:hover:text-rose-400"
-                            title="حذف زیرتسک"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </li>
-                      ))}
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </motion.button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 </div>
 
                 {/* Add Subtask Input */}
-                <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="mt-4 flex items-center gap-2 border-t border-black/5 pt-3 dark:border-white/5">
                   <input
                     type="text"
                     value={subtaskDrafts[goal.id] ?? ''}
@@ -418,20 +516,23 @@ export function GoalsView({
                       }
                     }}
                     placeholder="افزودن زیرتسک جدید..."
-                    className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="theme-subtle flex-1 rounded-lg border border-slate-200/80 px-3 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:text-slate-100"
                   />
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING_SNAPPY}
                     onClick={() => void handleAddSubtask(goal.id)}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                   >
                     افزودن
-                  </button>
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </div>
   );
