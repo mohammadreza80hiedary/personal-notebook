@@ -1,0 +1,6 @@
+{
+  "name": "افق — داشبورد برنامه‌ریزی و مدیریت کارها",
+  "description": "داشبورد دسکتاپ مدیریت کارها، اهداف ۱.۵ ساله، تقویم شمسی، روتین‌های روزانه، ورزش، جلسات، چک‌لیست سفر و دیوار نوت‌های چسبی با دیتابیس محلی SQLite و قفل پین‌کد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

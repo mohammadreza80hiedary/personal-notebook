@@ -1,0 +1,158 @@
+import { useState, type FormEvent } from 'react';
+import { Check, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import type { Routine } from '../types';
+import { getTodayJalaliKey, toPersianDigits } from '../utils/jalali';
+
+interface MicroRoutinesPanelProps {
+  routines: Routine[];
+  onCreateRoutine: (title: string, timeHint: string) => Promise<void>;
+  onToggleRoutine: (id: string, dateJ: string) => Promise<void>;
+  onDeleteRoutine: (id: string) => Promise<void>;
+}
+
+export function MicroRoutinesPanel({
+  routines,
+  onCreateRoutine,
+  onToggleRoutine,
+  onDeleteRoutine,
+}: MicroRoutinesPanelProps) {
+  const todayJ = getTodayJalaliKey();
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [timeHint, setTimeHint] = useState('');
+
+  const completedTodayCount = routines.filter((r) => r.completedDates.includes(todayJ)).length;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    await onCreateRoutine(title.trim(), timeHint.trim());
+    setTitle('');
+    setTimeHint('');
+    setAdding(false);
+  };
+
+  return (
+    <section className="theme-surface rounded-xl border p-5">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <RefreshCw className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                روتین‌های کوچک و روزمره
+              </h2>
+              <span className="text-xs text-slate-400 tabular-nums dark:text-slate-500">
+                {toPersianDigits(completedTodayCount)} از {toPersianDigits(routines.length)} امروز
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              جدا از پروژه‌های اصلی؛ هر روز صبح ریست می‌شوند و برچسب تأخیر نمی‌گیرند.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>روتین جدید</span>
+        </button>
+      </div>
+
+      {adding && (
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950"
+        >
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="مثلاً: رسیدگی به حیوان خانگی یا آبیاری گل‌ها..."
+            autoFocus
+            className="min-w-[200px] flex-1 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <input
+            type="text"
+            value={timeHint}
+            onChange={(e) => setTimeHint(e.target.value)}
+            placeholder="زمان تقریبی (مثلاً صبح)"
+            className="w-36 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <button
+            type="submit"
+            disabled={!title.trim()}
+            className="rounded-md bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 whitespace-nowrap shrink-0"
+          >
+            ثبت
+          </button>
+        </form>
+      )}
+
+      {routines.length === 0 ? (
+        <p className="py-3 text-center text-xs text-slate-400 dark:text-slate-500">
+          هنوز روتین روزانه‌ای ثبت نشده است.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {routines.map((rt) => {
+            const doneToday = rt.completedDates.includes(todayJ);
+            return (
+              <div
+                key={rt.id}
+                className={`group flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors ${
+                  doneToday
+                    ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/50 dark:bg-emerald-950/25'
+                    : 'border-slate-200 bg-slate-50/40 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => void onToggleRoutine(rt.id, todayJ)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
+                >
+                  <span
+                    className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                      doneToday
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
+                    }`}
+                  >
+                    {doneToday && <Check className="h-3 w-3" />}
+                  </span>
+                  <div className="min-w-0">
+                    <div
+                      className={`truncate text-xs font-medium ${
+                        doneToday
+                          ? 'text-slate-500 line-through dark:text-slate-400'
+                          : 'text-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {rt.title}
+                    </div>
+                    {rt.timeHint && (
+                      <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                        {rt.timeHint}
+                      </div>
+                    )}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onDeleteRoutine(rt.id)}
+                  title="حذف روتین"
+                  className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100 dark:hover:text-rose-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

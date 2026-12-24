@@ -1,0 +1,185 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  /* 1. شب کویری / گرافیتی (Dark Slate & Amber) */
+  :root,
+  [data-theme="desert-slate"] {
+    color-scheme: dark;
+    --bg-canvas: #0d1016;
+    --bg-surface: #151a23;
+    --bg-subtle: #1c222e;
+    --border-hairline: #262e3d;
+    --text-primary: #f3f5f8;
+    --text-secondary: #a2adbf;
+    --text-muted: #6f7c91;
+    --accent: #d97706;
+    --accent-hover: #f59e0b;
+    --accent-soft: rgba(245, 158, 11, 0.14);
+    --accent-text: #fbbf24;
+    --accent-contrast: #0d1016;
+    --canvas-dot: rgba(251, 191, 36, 0.16);
+    font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  /* 2. کاغذی گرم (Warm Daylight / Parchment) */
+  [data-theme="warm-parchment"] {
+    color-scheme: light;
+    --bg-canvas: #f6f1e7;
+    --bg-surface: #fffdf8;
+    --bg-subtle: #efe8da;
+    --border-hairline: #e2d7c5;
+    --text-primary: #27221c;
+    --text-secondary: #5c5347;
+    --text-muted: #8a7f70;
+    --accent: #b45309;
+    --accent-hover: #92400e;
+    --accent-soft: rgba(180, 83, 9, 0.11);
+    --accent-text: #92400e;
+    --accent-contrast: #fffdf8;
+    --canvas-dot: rgba(120, 97, 72, 0.22);
+  }
+
+  /* 3. اقیانوسی عمیق (Deep Ocean / Cyan) */
+  [data-theme="deep-ocean"] {
+    color-scheme: dark;
+    --bg-canvas: #07131e;
+    --bg-surface: #0d1f30;
+    --bg-subtle: #132b42;
+    --border-hairline: #1d3b57;
+    --text-primary: #eaf5fc;
+    --text-secondary: #98b8d1;
+    --text-muted: #6487a4;
+    --accent: #0891b2;
+    --accent-hover: #06b6d4;
+    --accent-soft: rgba(6, 182, 212, 0.16);
+    --accent-text: #22d3ee;
+    --accent-contrast: #04131c;
+    --canvas-dot: rgba(34, 211, 238, 0.16);
+  }
+
+  /* 4. مریم‌گلی / مینیمال (Sage & Stone) */
+  [data-theme="sage-stone"] {
+    color-scheme: light;
+    --bg-canvas: #f2f4f1;
+    --bg-surface: #ffffff;
+    --bg-subtle: #e7ece6;
+    --border-hairline: #d6dfd5;
+    --text-primary: #1b2420;
+    --text-secondary: #4e5d56;
+    --text-muted: #798981;
+    --accent: #2f6f5e;
+    --accent-hover: #255a4c;
+    --accent-soft: rgba(47, 111, 94, 0.12);
+    --accent-text: #255a4c;
+    --accent-contrast: #ffffff;
+    --canvas-dot: rgba(47, 111, 94, 0.2);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-feature-settings: "ss01";
+    transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Semantic surface utility helpers driven by active theme */
+.theme-canvas {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.theme-surface {
+  background-color: var(--bg-surface);
+  border-color: var(--border-hairline);
+}
+
+.theme-subtle {
+  background-color: var(--bg-subtle);
+}
+
+.theme-accent-bg {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.theme-accent-bg:hover {
+  background-color: var(--accent-hover);
+}
+
+.theme-accent-soft {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.theme-accent-text {
+  color: var(--accent-text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compositor-only subtle light wave on Active Focus Mission card */
+@keyframes focus-wave {
+  0% {
+    transform: translateX(110%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+}
+
+.focus-wave-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent-soft) 50%,
+    transparent 100%
+  );
+  animation: focus-wave 6.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .focus-wave-sheen {
+    display: none;
+  }
+}
